@@ -1,4 +1,5 @@
 import type { AbodeUser, AbodeWithUsers, User } from '../types'
+import { extractR2Key } from '../lib/r2'
 import { nowIso } from './schema'
 import { findOrCreateUserByPhone } from './users'
 
@@ -256,24 +257,6 @@ export async function inviteUserToAbode(
     .bind(abodeId, invitedUser.id, `hash-${invitedUser.id}`, nickname, now, now)
     .run()
   return getAbodeMembers(db, abodeId)
-}
-
-function extractR2Key(value: unknown): string | null {
-  if (typeof value !== 'string' || !value) return null
-  if (value.startsWith('http://') || value.startsWith('https://')) {
-    try {
-      const url = new URL(value)
-      if (!url.pathname.startsWith('/media/')) return null
-      return decodeURIComponent(url.pathname.slice('/media/'.length))
-    } catch {
-      return null
-    }
-  }
-  return value.startsWith('abodes/') ||
-    value.startsWith('files/') ||
-    value.startsWith('widgets/')
-    ? value
-    : null
 }
 
 export async function kickAbodeUser(

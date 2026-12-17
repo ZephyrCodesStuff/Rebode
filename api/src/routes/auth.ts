@@ -11,15 +11,10 @@ import {
   type AppEnv,
   errorResponse,
   forbiddenResponse,
+  isDebugAuthEnabled,
   parseJson,
   unauthorizedResponse,
 } from '../lib/http'
-
-function isDebugAuthEnabled(env: Env): boolean {
-  const isViteDev =
-    (import.meta as { env?: { DEV?: boolean } }).env?.DEV === true
-  return isViteDev || (env.DEBUG_AUTH as string) === 'true'
-}
 
 export const authRoutes = new Hono<AppEnv>()
 

@@ -187,3 +187,16 @@ export async function getPublicUsersByPhones(
   }
   return out
 }
+
+export async function deleteUserAccount(
+  db: D1Database,
+  userId: number,
+): Promise<void> {
+  await db.batch([
+    db
+      .prepare('DELETE FROM notification_settings WHERE user_id = ?')
+      .bind(userId),
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
+    db.prepare('DELETE FROM users WHERE id = ?').bind(userId),
+  ])
+}

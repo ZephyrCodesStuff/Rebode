@@ -139,6 +139,12 @@ export async function broadcastToUsersWS(
   }
 }
 
+export function isDebugAuthEnabled(env: Env): boolean {
+  const isViteDev =
+    (import.meta as { env?: { DEV?: boolean } }).env?.DEV === true
+  return isViteDev || (env.DEBUG_AUTH as string) === 'true'
+}
+
 export async function makeMediaUrls(c: Context<AppEnv>, key: string) {
   const origin = new URL(c.req.url).origin
   const [path, url] = await Promise.all([

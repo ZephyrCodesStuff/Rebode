@@ -1,13 +1,22 @@
 import { Hono, type Context } from 'hono'
-import { getAbodesForUser, getPublicUsersByPhones, updateUser } from '../db'
+import {
+  deleteUserAccount,
+  getAbodesForUser,
+  getPublicUsersByPhones,
+  kickAbodeUser,
+  updateUser,
+} from '../db'
 import {
   type AppEnv,
   authenticateUser,
   broadcastWS,
+  forbiddenResponse,
+  isDebugAuthEnabled,
   makeMediaUrls,
   parseJson,
   unauthorizedResponse,
 } from '../lib/http'
+import { deleteR2ByPrefix, extractR2Key, reapAbodeMedia } from '../lib/r2'
 
 export const userRoutes = new Hono<AppEnv>()
 
@@ -124,3 +133,75 @@ userRoutes.on(
   '/abodes/:abodeId/notification/settings',
   handleNotificationSettings,
 )
+
+const handleRequestDeleteAccount = async (c: Context<AppEnv>) => {
+  const current = await authenticateUser(c)
+  if (!current) return unauthorizedResponse(c)
+  if (!isDebugAuthEnabled(c.env)) {
+    return forbiddenResponse(
+      c,
+      'Account deletion confirmation is disabled in production until OTP is implemented',
+      'AUTH_DISABLED',
+    )
+  }
+  return c.json({ message: 'Confirmation code sent' })
+}
+
+userRoutes.delete('/user', handleRequestDeleteAccount)
+userRoutes.delete('/user/account', handleRequestDeleteAccount)
+userRoutes.post('/user/delete', handleRequestDeleteAccount)
+
+userRoutes.post('/user/delete/confirm', async (c) => {
+  const current = await authenticateUser(c)
+  if (!current) return unauthorizedResponse(c)
+  if (!isDebugAuthEnabled(c.env)) {
+    return forbiddenResponse(
+      c,
+      'Account deletion confirmation is disabled in production until OTP is implemented',
+      'AUTH_DISABLED',
+    )
+  }
+
+  const body = await parseJson<{ confirmationCode: string }>(c)
+  const expectedCode = current.phoneNumber.replace(/\D/g, '').slice(0, 6)
+  if (!expectedCode || body.confirmationCode !== expectedCode) {
+    return unauthorizedResponse(
+      c,
+      'Invalid verification code',
+      'INVALID_VERIFICATION_CODE',
+    )
+  }
+
+  const abodes = await getAbodesForUser(c.env.DB, current.id)
+  for (const abode of abodes) {
+    const member = abode.users.find((u) => u.userId === current.id)
+    if (!member) continue
+    const { reaped, mediaKeys, widgetIds } = await kickAbodeUser(
+      c.env.DB,
+      abode.id,
+      member.numberHash,
+    )
+    if (reaped) {
+      c.executionCtx.waitUntil(
+        reapAbodeMedia(c.env.MEDIA, abode.id, mediaKeys, widgetIds),
+      )
+    } else {
+      await broadcastWS(c, abode.id, {
+        type: 'abode_removed_user',
+        abodeId: abode.id,
+        user: member,
+      })
+    }
+  }
+
+  const avatarKey = extractR2Key(current.avatarUrl)
+  c.executionCtx.waitUntil(
+    (async () => {
+      if (avatarKey) await c.env.MEDIA.delete(avatarKey)
+      await deleteR2ByPrefix(c.env.MEDIA, `avatars/${current.id}-`)
+    })(),
+  )
+
+  await deleteUserAccount(c.env.DB, current.id)
+  return c.json({ message: 'Account deleted' })
+})

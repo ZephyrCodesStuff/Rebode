@@ -22,6 +22,7 @@ import {
   requireAbodeMember,
   unauthorizedResponse,
 } from '../lib/http'
+import { reapAbodeMedia } from '../lib/r2'
 
 export const abodeRoutes = new Hono<AppEnv>()
 
@@ -134,34 +135,6 @@ abodeRoutes.post('/abodes/:abodeId/invite', async (c) => {
   }
   return c.json({ users })
 })
-
-async function deleteR2ByPrefix(bucket: R2Bucket, prefix: string): Promise<void> {
-  let cursor: string | undefined
-  do {
-    const page = await bucket.list({ prefix, cursor })
-    if (page.objects.length > 0) {
-      await bucket.delete(page.objects.map((o) => o.key))
-    }
-    cursor = page.truncated ? page.cursor : undefined
-  } while (cursor)
-}
-
-async function reapAbodeMedia(
-  bucket: R2Bucket,
-  abodeId: number,
-  mediaKeys: string[],
-  widgetIds: number[],
-): Promise<void> {
-  if (mediaKeys.length > 0) {
-    for (let i = 0; i < mediaKeys.length; i += 1000) {
-      await bucket.delete(mediaKeys.slice(i, i + 1000))
-    }
-  }
-  await deleteR2ByPrefix(bucket, `abodes/${abodeId}/`)
-  for (const wid of widgetIds) {
-    await deleteR2ByPrefix(bucket, `widgets/${wid}/`)
-  }
-}
 
 abodeRoutes.post('/abodes/:abodeId/kick', async (c) => {
   const abodeId = Number(c.req.param('abodeId'))
