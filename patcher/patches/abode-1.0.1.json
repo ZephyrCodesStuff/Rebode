@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 1,
+  "app": {
+    "name": "Abode",
+    "bundleId": "tech.look.abode",
+    "version": "1.0.1",
+    "build": "11",
+    "binaryPath": "Payload/Abode.app/Abode",
+    "infoPlistPath": "Payload/Abode.app/Info.plist",
+    "originalBinarySha256": "12a20e2277204ae7375ade2d2f27218afc4d60b738aee32d0858a85f202e6915"
+  },
+  "binaryPatches": [
+    {
+      "id": "app_group_container",
+      "description": "Replace containerURLForSecurityApplicationGroupIdentifier: with temporaryDirectory so free Apple ID sideloads (without App Group entitlement) do not crash in DatabaseManager.swift.",
+      "enabledByDefault": true,
+      "edits": [
+        {
+          "offset": "0x459af8",
+          "originalWords": ["0xb0005288", "0xf9441901"],
+          "patchedWords": ["0xf0005268", "0xf945ed01"],
+          "comment": "DatabaseManager callsite 1"
+        },
+        {
+          "offset": "0x4ba5ac",
+          "originalWords": ["0x90004f88", "0xf9441901"],
+          "patchedWords": ["0xd0004f68", "0xf945ed01"],
+          "comment": "DatabaseManager callsite 2"
+        },
+        {
+          "offset": "0x935fd0",
+          "originalWords": ["0xb0002ba8", "0xf9441901"],
+          "patchedWords": ["0xf0002b88", "0xf945ed01"],
+          "comment": "DatabaseManager callsite 3"
+        },
+        {
+          "offset": "0x93e0bc",
+          "originalWords": ["0x90002b68", "0xf9441901"],
+          "patchedWords": ["0xd0002b48", "0xf945ed01"],
+          "comment": "DatabaseManager callsite 4"
+        }
+      ]
+    },
+    {
+      "id": "healthkit_fatal_error",
+      "description": "NOP HealthKit _assertionFailure callsites in HealthManager.swift so free Apple ID sideloads (without HealthKit entitlement) do not crash.",
+      "enabledByDefault": true,
+      "edits": [
+        {
+          "offset": "0x4c44b4",
+          "originalWords": ["0x941ae558"],
+          "patchedWords": ["0xd503201f"],
+          "comment": "NOP bl _assertionFailure (HealthManager 1)"
+        },
+        {
+          "offset": "0x4c4900",
+          "originalWords": ["0x941ae445"],
+          "patchedWords": ["0xd503201f"],
+          "comment": "NOP bl _assertionFailure (HealthManager 2)"
+        }
+      ]
+    }
+  ],
+  "stringPatches": [
+    {
+      "id": "terms_url",
+      "description": "Repoint Terms of Service URL to custom domain.",
+      "requiresVar": "domain",
+      "slotOffset": "0xc08f00",
+      "slotSize": 32,
+      "original": "https://abode.space/terms",
+      "template": "https://{domain}/terms",
+      "lengthPatches": [
+        {
+          "offset": "0x18c8c4",
+          "kind": "sub_imm_x0_x8",
+          "base": 111,
+          "originalWord": "0xd1015900"
+        },
+        {
+          "offset": "0x2767d8",
+          "kind": "delta_from_x9",
+          "base": 29,
+          "originalWord": "0xd1001120"
+        }
+      ]
+    },
+    {
+      "id": "privacy_url",
+      "description": "Repoint Privacy Policy URL to custom domain.",
+      "requiresVar": "domain",
+      "slotOffset": "0xc08f20",
+      "slotSize": 32,
+      "original": "https://abode.space/privacy",
+      "template": "https://{domain}/privacy",
+      "lengthPatches": [
+        {
+          "offset": "0x18c95c",
+          "kind": "sub_imm_x0_x8",
+          "base": 111,
+          "originalWord": "0xd1015100"
+        },
+        {
+          "offset": "0x25168c",
+          "kind": "movz_x0",
+          "originalWord": "0xd2800360"
+        },
+        {
+          "offset": "0x27681c",
+          "kind": "delta_from_x9",
+          "base": 29,
+          "originalWord": "0xd1000920"
+        }
+      ]
+    },
+    {
+      "id": "discord_url",
+      "description": "Optional: repoint Discord community invite URL.",
+      "requiresVar": "discord_invite",
+      "slotOffset": "0xc0e7f0",
+      "slotSize": 32,
+      "original": "https://discord.gg/DUVTrBzgAT",
+      "template": "https://discord.gg/{discord_invite}",
+      "lengthPatches": [
+        {
+          "offset": "0x27674c",
+          "kind": "movz_x0",
+          "originalWord": "0xd28003a0"
+        }
+      ]
+    }
+  ],
+  "plistPatches": {
+    "set": {
+      "API_BASE_URL": "{api_base_url}",
+      "API_WEBSOCKET_URL": "{ws_url}",
+      "WEB_URL": "{web_url}",
+      "NSLocalNetworkUsageDescription": "Abode uses the local network to connect to your backend."
+    },
+    "conditionalSet": [
+      {
+        "key": "APP_GROUP_IDENTIFIER",
+        "requiresVar": "team_id",
+        "value": "{team_id}.tech.look.abode.{team_id}"
+      }
+    ],
+    "arrayReplace": [
+      {
+        "key": "branch_universal_link_domains",
+        "index": 1,
+        "requiresVar": "domain",
+        "value": "{domain}"
+      }
+    ],
+    "ats": {
+      "NSAllowsArbitraryLoads": true,
+      "NSAllowsLocalNetworking": true
+    }
+  },
+  "zipExcludeSuffixes": [
+    ".id0",
+    ".id1",
+    ".id2",
+    ".nam",
+    ".til",
+    ".i64",
+    ".idb"
+  ],
+  "zipExcludeNames": [
+    ".DS_Store"
+  ]
+}
